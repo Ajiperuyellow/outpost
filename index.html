@@ -3,38 +3,341 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Zufaellige Karte</title>
+    <meta name="theme-color" content="#10151b" />
+    <title>Outpost – Kartenmission</title>
     <style>
+      :root {
+        color-scheme: dark;
+        font-family: "Segoe UI", sans-serif;
+        background: #10151b;
+        color: #f1eee7;
+        font-synthesis: none;
+      }
+
       * {
         box-sizing: border-box;
       }
 
-      html,
       body {
-        width: 100%;
-        min-height: 100%;
-        margin: 0;
-      }
-
-      body {
-        display: grid;
-        place-items: center;
+        min-width: 320px;
         min-height: 100vh;
-        background: #111;
+        margin: 0;
+        background:
+          radial-gradient(ellipse at 50% 43%, #25313a 0, #172027 38%, #10151b 76%),
+          #10151b;
       }
 
-      img {
+      button {
+        color: inherit;
+        font: inherit;
+      }
+
+      .game {
+        display: flex;
+        min-height: 100vh;
+        flex-direction: column;
+        padding: 22px clamp(16px, 4vw, 56px) 20px;
+      }
+
+      .topbar {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+      }
+
+      .eyebrow {
+        margin: 0 0 5px;
+        color: #aeb6b8;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(1.4rem, 3vw, 2rem);
+        font-weight: 650;
+        letter-spacing: 0.025em;
+      }
+
+      .reset {
+        flex: 0 0 auto;
+        padding: 9px 15px;
+        border: 1px solid #69747b;
+        border-radius: 8px;
+        background: #202a31;
+        cursor: pointer;
+        transition: background 150ms ease, border-color 150ms ease;
+      }
+
+      .reset:hover {
+        border-color: #a9b7b8;
+        background: #2a373f;
+      }
+
+      .board {
+        position: relative;
+        display: grid;
+        min-height: 0;
+        flex: 1 1 auto;
+        place-items: center;
+        overflow: hidden;
+      }
+
+      .pile {
+        position: relative;
+        width: min(80vw, 720px);
+        height: min(58vh, 550px);
+      }
+
+      .placed-card {
+        position: absolute;
+        top: 50%;
+        left: 50%;
         display: block;
-        max-width: 90vw;
-        max-height: 90vh;
-        width: auto;
-        height: auto;
+        width: clamp(115px, 16vw, 205px);
+        aspect-ratio: 615 / 1067;
+        border-radius: 7px;
+        box-shadow: 0 12px 35px #0009;
+        transform: translate(-50%, -50%) translate(var(--x), var(--y)) rotate(var(--rotation));
+        transition: transform 250ms ease;
+      }
+
+      .placed-card img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border-radius: inherit;
+      }
+
+      .line-target {
+        position: absolute;
+        z-index: 1;
+        top: var(--target-y);
+        left: var(--target-x);
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        border: 3px solid #f1eee7;
+        border-radius: 50%;
+        background: var(--line-color);
+        box-shadow: 0 0 0 3px #10151b99, 0 0 17px var(--line-color);
+        cursor: pointer;
+        opacity: 0;
+        pointer-events: none;
+        transform: translate(-50%, -50%) scale(0.65);
+        transition: opacity 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+      }
+
+      .line-target:disabled {
+        cursor: default;
+      }
+
+      .board.is-choosing .line-target {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translate(-50%, -50%) scale(1);
+      }
+
+      .line-target:hover:not(:disabled),
+      .line-target:focus-visible {
+        box-shadow: 0 0 0 5px #f1eee799, 0 0 23px var(--line-color);
+        outline: none;
+        transform: translate(-50%, -50%) scale(1.16);
+      }
+
+      .status {
+        min-height: 25px;
+        margin: 2px 0 9px;
+        color: #d4d8d5;
+        font-size: 0.95rem;
+        text-align: center;
+      }
+
+      .hand-area {
+        flex: 0 0 auto;
+        padding-top: 14px;
+        border-top: 1px solid #ffffff1c;
+      }
+
+      .hand-heading {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 9px;
+      }
+
+      .hand-heading h2 {
+        margin: 0;
+        font-size: 0.95rem;
+        font-weight: 650;
+      }
+
+      .remaining {
+        color: #aeb6b8;
+        font-size: 0.8rem;
+      }
+
+      .hand {
+        display: flex;
+        min-height: 20vh;
+        align-items: flex-start;
+        justify-content: center;
+        gap: clamp(9px, 2.6vw, 30px);
+      }
+
+      .hand-card {
+        display: block;
+        width: clamp(70px, 12.5vw, 155px);
+        max-height: 20vh;
+        padding: 0;
+        overflow: hidden;
+        border: 2px solid transparent;
+        border-radius: 5px;
+        background: transparent;
+        box-shadow: 0 8px 22px #0007;
+        cursor: pointer;
+        transition: border-color 140ms ease, transform 140ms ease, opacity 140ms ease;
+      }
+
+      .hand-card img {
+        display: block;
+        width: 100%;
+        max-height: calc(20vh - 4px);
         object-fit: contain;
+      }
+
+      .hand-card:hover {
+        transform: translateY(-5px);
+      }
+
+      .hand-card.is-selected {
+        border-color: #f1eee7;
+        transform: translateY(-7px);
+      }
+
+      .hand-card:focus-visible,
+      .reset:focus-visible {
+        outline: 2px solid #f1eee7;
+        outline-offset: 3px;
+      }
+
+      .hand-card:disabled {
+        cursor: default;
+        opacity: 0.62;
+      }
+
+      .hand-card:disabled:hover {
+        transform: none;
+      }
+
+      .rules {
+        margin: 8px 0 0;
+        color: #aeb6b8;
+        font-size: 0.78rem;
+        text-align: center;
+      }
+
+      @media (max-height: 650px) {
+        .game {
+          padding-top: 12px;
+          padding-bottom: 12px;
+        }
+
+        .pile {
+          height: min(50vh, 410px);
+        }
+
+        .hand {
+          min-height: 17vh;
+        }
+
+        .hand-card {
+          max-height: 17vh;
+        }
+
+        .hand-card img {
+          max-height: calc(17vh - 4px);
+        }
+      }
+
+      @media (max-width: 540px) {
+        .game {
+          padding-right: 12px;
+          padding-left: 12px;
+        }
+
+        .pile {
+          width: 94vw;
+          height: min(54vh, 480px);
+        }
+
+        .placed-card {
+          width: clamp(105px, 31vw, 155px);
+        }
+
+        .hand {
+          min-height: 17vh;
+          gap: 7px;
+        }
+
+        .hand-card {
+          width: min(21vw, 115px);
+          max-height: 17vh;
+        }
+
+        .hand-card img {
+          max-height: calc(17vh - 4px);
+        }
+
+        .line-target {
+          width: 26px;
+          height: 26px;
+        }
+
+        .rules {
+          font-size: 0.7rem;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          scroll-behavior: auto !important;
+          transition-duration: 0.01ms !important;
+        }
       }
     </style>
   </head>
   <body>
-    <img id="card" alt="Zufaellige Karte" />
+    <main class="game">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Outpost Omega</p>
+          <h1>Kartenmission</h1>
+        </div>
+        <button class="reset" id="reset" type="button">Neu mischen</button>
+      </header>
+
+      <section class="board" id="board" aria-label="Kartenstapel">
+        <div class="pile" id="pile"></div>
+      </section>
+
+      <p class="status" id="status" aria-live="polite"></p>
+
+      <section class="hand-area" aria-labelledby="hand-title">
+        <div class="hand-heading">
+          <h2 id="hand-title">Deine Karten</h2>
+          <span class="remaining" id="remaining"></span>
+        </div>
+        <div class="hand" id="hand"></div>
+        <p class="rules">Karte wählen, dann eine farbige Linie auf dem Stapel anklicken.</p>
+      </section>
+    </main>
 
     <script>
       const cards = [
@@ -48,8 +351,150 @@
         "pics/Bsp_8.png"
       ];
 
-      const card = document.getElementById("card");
-      card.src = cards[Math.floor(Math.random() * cards.length)];
+      const positions = [
+        { name: "Grün", label: "Grüne Linie", color: "#8ee83f", rotation: -45, x: -10, y: -7, targetX: "70%", targetY: "12%" },
+        { name: "Orange", label: "Orange Linie", color: "#ff783e", rotation: 0, x: 0, y: 0, targetX: "80%", targetY: "22%" },
+        { name: "Pink", label: "Pinke Linie", color: "#ed58eb", rotation: 45, x: 10, y: 7, targetX: "70%", targetY: "33%" }
+      ];
+
+      const board = document.getElementById("board");
+      const pile = document.getElementById("pile");
+      const handElement = document.getElementById("hand");
+      const statusElement = document.getElementById("status");
+      const remainingElement = document.getElementById("remaining");
+      let drawPile = [];
+      let hand = [];
+      let placed = [];
+      let selectedCard = null;
+      let playsSinceDraw = 0;
+
+      function shuffle(items) {
+        const shuffled = [...items];
+        for (let index = shuffled.length - 1; index > 0; index -= 1) {
+          const otherIndex = Math.floor(Math.random() * (index + 1));
+          [shuffled[index], shuffled[otherIndex]] = [shuffled[otherIndex], shuffled[index]];
+        }
+        return shuffled;
+      }
+
+      function cardName(path) {
+        return path.split("/").pop().replace(".png", "").replace("_", " ");
+      }
+
+      function startGame() {
+        const deck = shuffle(cards);
+        placed = [{ path: deck[0], x: "0px", y: "0px", rotation: 0 }];
+        hand = deck.slice(1, 5);
+        drawPile = deck.slice(5);
+        selectedCard = null;
+        playsSinceDraw = 0;
+        statusElement.textContent = "Wähle eine Karte aus deiner Hand.";
+        render();
+      }
+
+      function placeSelectedCard(position) {
+        if (selectedCard === null || hand.length === 0) {
+          return;
+        }
+
+        const card = hand.splice(selectedCard, 1)[0];
+        const lastCard = placed[placed.length - 1];
+        placed.push({
+          path: card,
+          x: lastCard.x + position.x,
+          y: lastCard.y + position.y,
+          rotation: position.rotation
+        });
+        selectedCard = null;
+        playsSinceDraw += 1;
+
+        let drawn = 0;
+        if (playsSinceDraw === 2) {
+          playsSinceDraw = 0;
+          while (hand.length < 4 && drawPile.length > 0) {
+            hand.push(drawPile.shift());
+            drawn += 1;
+          }
+        }
+
+        if (hand.length === 0 && drawPile.length === 0) {
+          statusElement.textContent = "Alle Karten gelegt – Mission abgeschlossen!";
+        } else if (drawn > 0) {
+          statusElement.textContent = `${cardName(card)} angelegt. ${drawn} Karte${drawn === 1 ? "" : "n"} nachgezogen.`;
+        } else if (hand.length === 0) {
+          statusElement.textContent = "Keine Karten mehr auf der Hand – Mission abgeschlossen!";
+        } else {
+          statusElement.textContent = `${cardName(card)} angelegt. Wähle deine nächste Karte.`;
+        }
+
+        render();
+      }
+
+      function render() {
+        pile.replaceChildren();
+        placed.forEach((card, index) => {
+          const layer = document.createElement("div");
+          layer.className = "placed-card";
+          layer.style.setProperty("--x", `${card.x}px`);
+          layer.style.setProperty("--y", `${card.y}px`);
+          layer.style.setProperty("--rotation", `${card.rotation}deg`);
+          layer.style.zIndex = String(index);
+
+          const image = document.createElement("img");
+          image.src = card.path;
+          image.alt = index === 0 ? `Startkarte ${cardName(card.path)}` : `Gelegte Karte ${cardName(card.path)}`;
+          image.draggable = false;
+          layer.append(image);
+
+          if (index === placed.length - 1) {
+            positions.forEach((position) => {
+              const target = document.createElement("button");
+              target.type = "button";
+              target.className = "line-target";
+              target.style.setProperty("--line-color", position.color);
+              target.style.setProperty("--target-x", position.targetX);
+              target.style.setProperty("--target-y", position.targetY);
+              target.setAttribute("aria-label", `${position.label}, ${position.rotation} Grad`);
+              target.title = `${position.name}: ${position.rotation}°`;
+              target.disabled = selectedCard === null;
+              target.addEventListener("click", () => placeSelectedCard(position));
+              layer.append(target);
+            });
+          }
+
+          pile.append(layer);
+        });
+
+        board.classList.toggle("is-choosing", selectedCard !== null);
+        handElement.replaceChildren();
+        hand.forEach((path, index) => {
+          const cardButton = document.createElement("button");
+          cardButton.type = "button";
+          cardButton.className = `hand-card${selectedCard === index ? " is-selected" : ""}`;
+          cardButton.setAttribute("aria-label", `Karte ${cardName(path)} auswählen`);
+          cardButton.setAttribute("aria-pressed", String(selectedCard === index));
+          cardButton.disabled = hand.length === 0;
+          cardButton.addEventListener("click", () => {
+            selectedCard = selectedCard === index ? null : index;
+            statusElement.textContent = selectedCard === null
+              ? "Wähle eine Karte aus deiner Hand."
+              : `Karte ${cardName(hand[selectedCard])} gewählt. Klicke eine farbige Linie auf dem Stapel.`;
+            render();
+          });
+
+          const image = document.createElement("img");
+          image.src = path;
+          image.alt = cardName(path);
+          image.draggable = false;
+          cardButton.append(image);
+          handElement.append(cardButton);
+        });
+
+        remainingElement.textContent = `${drawPile.length} im Nachziehstapel`;
+      }
+
+      document.getElementById("reset").addEventListener("click", startGame);
+      startGame();
     </script>
   </body>
 </html>
