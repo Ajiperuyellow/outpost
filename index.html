@@ -105,7 +105,7 @@
         left: 50%;
         display: block;
         width: var(--card-width);
-        aspect-ratio: 615 / 1067;
+        aspect-ratio: 702 / 1092;
         border-radius: 7px;
         box-shadow: 0 12px 35px #0009;
         transform: translate(-50%, -50%) translate(var(--x), var(--y)) rotate(var(--rotation));
@@ -117,6 +117,10 @@
         width: 100%;
         height: 100%;
         border-radius: inherit;
+      }
+
+      .goal-card {
+        aspect-ratio: 702 / 1087;
       }
 
       .line-target {
@@ -161,6 +165,11 @@
         color: #d4d8d5;
         font-size: 0.95rem;
         text-align: center;
+      }
+
+      .status.is-won {
+        color: #a7ef68;
+        font-weight: 700;
       }
 
       .hand-area {
@@ -343,6 +352,8 @@
     </main>
 
     <script>
+      const startCard = "pics/Startkarte.png";
+      const goalCard = "pics/Ziel.png";
       const cards = [
         "pics/Bsp_1.png",
         "pics/Bsp_2.png",
@@ -355,9 +366,9 @@
       ];
 
       const positions = [
-        { name: "Grün", label: "Grüne Linie", color: "#8ee83f", rotation: -45, targetX: 70, targetY: 12 },
-        { name: "Orange", label: "Orange Linie", color: "#ff783e", rotation: 0, targetX: 80, targetY: 22 },
-        { name: "Pink", label: "Pinke Linie", color: "#ed58eb", rotation: 45, targetX: 70, targetY: 33 }
+        { name: "Grün", label: "Grüne Linie", color: "#8ee83f", rotation: -45, targetX: 70, targetY: 17 },
+        { name: "Orange", label: "Orange Linie", color: "#ff783e", rotation: 0, targetX: 80, targetY: 24.5 },
+        { name: "Pink", label: "Pinke Linie", color: "#ed58eb", rotation: 45, targetX: 70, targetY: 37 }
       ];
 
       const board = document.getElementById("board");
@@ -370,6 +381,7 @@
       let placed = [];
       let selectedCard = null;
       let playsSinceDraw = 0;
+      let gameWon = false;
 
       function shuffle(items) {
         const shuffled = [...items];
@@ -386,17 +398,18 @@
 
       function startGame() {
         const deck = shuffle(cards);
-        placed = [{ path: deck[0], positionIndex: null }];
-        hand = deck.slice(1, 5);
-        drawPile = deck.slice(5);
+        placed = [{ path: startCard, positionIndex: null }];
+        hand = deck.slice(0, 4);
+        drawPile = deck.slice(4);
         selectedCard = null;
         playsSinceDraw = 0;
+        gameWon = false;
         statusElement.textContent = "Wähle eine Karte aus deiner Hand.";
         render();
       }
 
       function placeSelectedCard(position) {
-        if (selectedCard === null || hand.length === 0) {
+        if (gameWon || selectedCard === null || hand.length === 0) {
           return;
         }
 
@@ -406,46 +419,66 @@
           positionIndex: positions.indexOf(position)
         });
         selectedCard = null;
-        playsSinceDraw += 1;
 
-        let drawn = 0;
-        if (playsSinceDraw === 2) {
-          playsSinceDraw = 0;
-          while (hand.length < 4 && drawPile.length > 0) {
-            hand.push(drawPile.shift());
-            drawn += 1;
-          }
-        }
+        const layout = calculateLayout();
+        const newCard = layout.cards[layout.cards.length - 1];
+        gameWon = rectanglesOverlap(
+          newCard,
+          layout.goal,
+          layout.cardWidth,
+          layout.cardHeight,
+          layout.cardWidth,
+          layout.goalHeight
+        );
 
-        if (hand.length === 0 && drawPile.length === 0) {
-          statusElement.textContent = "Alle Karten gelegt – Mission abgeschlossen!";
-        } else if (drawn > 0) {
-          statusElement.textContent = `${cardName(card)} angelegt. ${drawn} Karte${drawn === 1 ? "" : "n"} nachgezogen.`;
-        } else if (hand.length === 0) {
-          statusElement.textContent = "Keine Karten mehr auf der Hand – Mission abgeschlossen!";
+        if (gameWon) {
+          statusElement.textContent = "Ziel erreicht – du hast gewonnen!";
         } else {
-          statusElement.textContent = `${cardName(card)} angelegt. Wähle deine nächste Karte.`;
+          playsSinceDraw += 1;
+          let drawn = 0;
+          if (playsSinceDraw === 2) {
+            playsSinceDraw = 0;
+            while (hand.length < 4 && drawPile.length > 0) {
+              hand.push(drawPile.shift());
+              drawn += 1;
+            }
+          }
+
+          if (hand.length === 0 && drawPile.length === 0) {
+            statusElement.textContent = "Keine Karten mehr – versuche es mit „Neu mischen“ erneut.";
+          } else if (drawn > 0) {
+            statusElement.textContent = `${cardName(card)} angelegt. ${drawn} Karte${drawn === 1 ? "" : "n"} nachgezogen.`;
+          } else {
+            statusElement.textContent = `${cardName(card)} angelegt. Wähle deine nächste Karte.`;
+          }
         }
 
         render();
       }
 
-      function render() {
-        pile.replaceChildren();
+      function cardSize() {
         const isSmallScreen = window.innerWidth <= 540;
-        const cardWidth = Math.min(
+        const width = Math.min(
           isSmallScreen ? 155 : 205,
           Math.max(isSmallScreen ? 105 : 115, window.innerWidth * (isSmallScreen ? 0.31 : 0.16))
         );
-        const cardHeight = cardWidth * 1067 / 615;
+        return { width, height: width * 1092 / 702 };
+      }
+
+      function calculateLayout() {
+        const { width: cardWidth, height: cardHeight } = cardSize();
+        const goalHeight = cardWidth * 1087 / 702;
         const layoutCards = [{ x: 0, y: 0, rotation: 0 }];
 
         for (let index = 1; index < placed.length; index += 1) {
           const parent = layoutCards[index - 1];
           const position = positions[placed[index].positionIndex];
           const parentAngle = parent.rotation * Math.PI / 180;
-          const localX = (position.targetX / 100 - 0.5) * cardWidth;
-          const localY = (position.targetY / 100 - 0.5) * cardHeight;
+          const lineAngle = position.rotation * Math.PI / 180;
+          const lineY = (0.245 - 0.5) * cardHeight;
+          const lineCover = cardWidth * 0.02;
+          const localX = -Math.sin(lineAngle) * lineCover;
+          const localY = lineY + Math.cos(lineAngle) * lineCover;
           const anchorX = parent.x + Math.cos(parentAngle) * localX - Math.sin(parentAngle) * localY;
           const anchorY = parent.y + Math.sin(parentAngle) * localX + Math.cos(parentAngle) * localY;
           const rotation = parent.rotation + position.rotation;
@@ -458,14 +491,21 @@
           });
         }
 
+        const goal = {
+          x: 0,
+          y: -cardHeight / 2 - cardHeight * 3 - goalHeight / 2,
+          rotation: 0
+        };
         let minX = Infinity;
         let maxX = -Infinity;
         let minY = Infinity;
         let maxY = -Infinity;
-        layoutCards.forEach((card) => {
+        const boundsCards = layoutCards.map((card) => ({ card, width: cardWidth, height: cardHeight }));
+        boundsCards.push({ card: goal, width: cardWidth, height: goalHeight });
+        boundsCards.forEach(({ card, width, height }) => {
           const angle = card.rotation * Math.PI / 180;
-          const halfWidth = (Math.abs(Math.cos(angle)) * cardWidth + Math.abs(Math.sin(angle)) * cardHeight) / 2;
-          const halfHeight = (Math.abs(Math.sin(angle)) * cardWidth + Math.abs(Math.cos(angle)) * cardHeight) / 2;
+          const halfWidth = (Math.abs(Math.cos(angle)) * width + Math.abs(Math.sin(angle)) * height) / 2;
+          const halfHeight = (Math.abs(Math.sin(angle)) * width + Math.abs(Math.cos(angle)) * height) / 2;
           minX = Math.min(minX, card.x - halfWidth);
           maxX = Math.max(maxX, card.x + halfWidth);
           minY = Math.min(minY, card.y - halfHeight);
@@ -481,20 +521,78 @@
           Math.max(1, pile.clientWidth - 32) / layoutWidth,
           Math.max(1, pile.clientHeight - 32) / layoutHeight
         );
+
+        return {
+          cards: layoutCards,
+          goal,
+          cardWidth,
+          cardHeight,
+          goalHeight,
+          centerX,
+          centerY,
+          scale
+        };
+      }
+
+      function rectangleCorners(card, width, height) {
+        const angle = card.rotation * Math.PI / 180;
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+        return [
+          [-width / 2, -height / 2],
+          [width / 2, -height / 2],
+          [width / 2, height / 2],
+          [-width / 2, height / 2]
+        ].map(([x, y]) => ({
+          x: card.x + cos * x - sin * y,
+          y: card.y + sin * x + cos * y
+        }));
+      }
+
+      function rectanglesOverlap(first, second, firstWidth, firstHeight, secondWidth, secondHeight) {
+        const firstCorners = rectangleCorners(first, firstWidth, firstHeight);
+        const secondCorners = rectangleCorners(second, secondWidth, secondHeight);
+
+        return [firstCorners, secondCorners].every((corners) => corners.every((point, index) => {
+          const next = corners[(index + 1) % corners.length];
+          const axis = { x: -(next.y - point.y), y: next.x - point.x };
+          const firstProjection = firstCorners.map((corner) => corner.x * axis.x + corner.y * axis.y);
+          const secondProjection = secondCorners.map((corner) => corner.x * axis.x + corner.y * axis.y);
+          return Math.max(...firstProjection) > Math.min(...secondProjection)
+            && Math.max(...secondProjection) > Math.min(...firstProjection);
+        }));
+      }
+
+      function render() {
+        pile.replaceChildren();
+        const layoutData = calculateLayout();
         const layout = document.createElement("div");
         layout.className = "layout";
-        layout.style.setProperty("--layout-scale", String(scale));
-        layout.style.setProperty("--card-width", `${cardWidth}px`);
+        layout.style.setProperty("--layout-scale", String(layoutData.scale));
+        layout.style.setProperty("--card-width", `${layoutData.cardWidth}px`);
         pile.append(layout);
 
+        const goalLayer = document.createElement("div");
+        goalLayer.className = "placed-card goal-card";
+        goalLayer.style.setProperty("--x", `${layoutData.goal.x - layoutData.centerX}px`);
+        goalLayer.style.setProperty("--y", `${layoutData.goal.y - layoutData.centerY}px`);
+        goalLayer.style.setProperty("--rotation", "0deg");
+        goalLayer.style.zIndex = "0";
+        const goalImage = document.createElement("img");
+        goalImage.src = goalCard;
+        goalImage.alt = "Zielkarte";
+        goalImage.draggable = false;
+        goalLayer.append(goalImage);
+        layout.append(goalLayer);
+
         placed.forEach((card, index) => {
-          const cardPosition = layoutCards[index];
+          const cardPosition = layoutData.cards[index];
           const layer = document.createElement("div");
           layer.className = "placed-card";
-          layer.style.setProperty("--x", `${cardPosition.x - centerX}px`);
-          layer.style.setProperty("--y", `${cardPosition.y - centerY}px`);
+          layer.style.setProperty("--x", `${cardPosition.x - layoutData.centerX}px`);
+          layer.style.setProperty("--y", `${cardPosition.y - layoutData.centerY}px`);
           layer.style.setProperty("--rotation", `${cardPosition.rotation}deg`);
-          layer.style.zIndex = String(index);
+          layer.style.zIndex = String(index + 1);
 
           const image = document.createElement("img");
           image.src = card.path;
@@ -512,7 +610,7 @@
               target.style.setProperty("--target-y", `${position.targetY}%`);
               target.setAttribute("aria-label", `${position.label}, ${position.rotation} Grad`);
               target.title = `${position.name}: ${position.rotation}°`;
-              target.disabled = selectedCard === null;
+              target.disabled = selectedCard === null || gameWon;
               target.addEventListener("click", () => placeSelectedCard(position));
               layer.append(target);
             });
@@ -522,6 +620,7 @@
         });
 
         board.classList.toggle("is-choosing", selectedCard !== null);
+        statusElement.classList.toggle("is-won", gameWon);
         handElement.replaceChildren();
         hand.forEach((path, index) => {
           const cardButton = document.createElement("button");
@@ -529,8 +628,11 @@
           cardButton.className = `hand-card${selectedCard === index ? " is-selected" : ""}`;
           cardButton.setAttribute("aria-label", `Karte ${cardName(path)} auswählen`);
           cardButton.setAttribute("aria-pressed", String(selectedCard === index));
-          cardButton.disabled = hand.length === 0;
+          cardButton.disabled = gameWon;
           cardButton.addEventListener("click", () => {
+            if (gameWon) {
+              return;
+            }
             selectedCard = selectedCard === index ? null : index;
             statusElement.textContent = selectedCard === null
               ? "Wähle eine Karte aus deiner Hand."
