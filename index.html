@@ -88,8 +88,15 @@
 
       .pile {
         position: relative;
-        width: min(80vw, 720px);
-        height: min(58vh, 550px);
+        width: min(94vw, 1200px);
+        height: min(58vh, 620px);
+      }
+
+      .layout {
+        position: absolute;
+        inset: 0;
+        transform: scale(var(--layout-scale, 1));
+        transform-origin: center;
       }
 
       .placed-card {
@@ -97,7 +104,7 @@
         top: 50%;
         left: 50%;
         display: block;
-        width: clamp(115px, 16vw, 205px);
+        width: var(--card-width);
         aspect-ratio: 615 / 1067;
         border-radius: 7px;
         box-shadow: 0 12px 35px #0009;
@@ -275,10 +282,6 @@
           height: min(54vh, 480px);
         }
 
-        .placed-card {
-          width: clamp(105px, 31vw, 155px);
-        }
-
         .hand {
           min-height: 17vh;
           gap: 7px;
@@ -352,9 +355,9 @@
       ];
 
       const positions = [
-        { name: "Grün", label: "Grüne Linie", color: "#8ee83f", rotation: -45, x: -10, y: -7, targetX: "70%", targetY: "12%" },
-        { name: "Orange", label: "Orange Linie", color: "#ff783e", rotation: 0, x: 0, y: 0, targetX: "80%", targetY: "22%" },
-        { name: "Pink", label: "Pinke Linie", color: "#ed58eb", rotation: 45, x: 10, y: 7, targetX: "70%", targetY: "33%" }
+        { name: "Grün", label: "Grüne Linie", color: "#8ee83f", rotation: -45, targetX: 70, targetY: 12 },
+        { name: "Orange", label: "Orange Linie", color: "#ff783e", rotation: 0, targetX: 80, targetY: 22 },
+        { name: "Pink", label: "Pinke Linie", color: "#ed58eb", rotation: 45, targetX: 70, targetY: 33 }
       ];
 
       const board = document.getElementById("board");
@@ -383,7 +386,7 @@
 
       function startGame() {
         const deck = shuffle(cards);
-        placed = [{ path: deck[0], x: "0px", y: "0px", rotation: 0 }];
+        placed = [{ path: deck[0], positionIndex: null }];
         hand = deck.slice(1, 5);
         drawPile = deck.slice(5);
         selectedCard = null;
@@ -398,12 +401,9 @@
         }
 
         const card = hand.splice(selectedCard, 1)[0];
-        const lastCard = placed[placed.length - 1];
         placed.push({
           path: card,
-          x: lastCard.x + position.x,
-          y: lastCard.y + position.y,
-          rotation: position.rotation
+          positionIndex: positions.indexOf(position)
         });
         selectedCard = null;
         playsSinceDraw += 1;
@@ -432,12 +432,68 @@
 
       function render() {
         pile.replaceChildren();
+        const isSmallScreen = window.innerWidth <= 540;
+        const cardWidth = Math.min(
+          isSmallScreen ? 155 : 205,
+          Math.max(isSmallScreen ? 105 : 115, window.innerWidth * (isSmallScreen ? 0.31 : 0.16))
+        );
+        const cardHeight = cardWidth * 1067 / 615;
+        const layoutCards = [{ x: 0, y: 0, rotation: 0 }];
+
+        for (let index = 1; index < placed.length; index += 1) {
+          const parent = layoutCards[index - 1];
+          const position = positions[placed[index].positionIndex];
+          const parentAngle = parent.rotation * Math.PI / 180;
+          const localX = (position.targetX / 100 - 0.5) * cardWidth;
+          const localY = (position.targetY / 100 - 0.5) * cardHeight;
+          const anchorX = parent.x + Math.cos(parentAngle) * localX - Math.sin(parentAngle) * localY;
+          const anchorY = parent.y + Math.sin(parentAngle) * localX + Math.cos(parentAngle) * localY;
+          const rotation = parent.rotation + position.rotation;
+          const angle = rotation * Math.PI / 180;
+
+          layoutCards.push({
+            x: anchorX + Math.sin(angle) * cardHeight / 2,
+            y: anchorY - Math.cos(angle) * cardHeight / 2,
+            rotation
+          });
+        }
+
+        let minX = Infinity;
+        let maxX = -Infinity;
+        let minY = Infinity;
+        let maxY = -Infinity;
+        layoutCards.forEach((card) => {
+          const angle = card.rotation * Math.PI / 180;
+          const halfWidth = (Math.abs(Math.cos(angle)) * cardWidth + Math.abs(Math.sin(angle)) * cardHeight) / 2;
+          const halfHeight = (Math.abs(Math.sin(angle)) * cardWidth + Math.abs(Math.cos(angle)) * cardHeight) / 2;
+          minX = Math.min(minX, card.x - halfWidth);
+          maxX = Math.max(maxX, card.x + halfWidth);
+          minY = Math.min(minY, card.y - halfHeight);
+          maxY = Math.max(maxY, card.y + halfHeight);
+        });
+
+        const centerX = (minX + maxX) / 2;
+        const centerY = (minY + maxY) / 2;
+        const layoutWidth = Math.max(1, maxX - minX);
+        const layoutHeight = Math.max(1, maxY - minY);
+        const scale = Math.min(
+          1,
+          Math.max(1, pile.clientWidth - 32) / layoutWidth,
+          Math.max(1, pile.clientHeight - 32) / layoutHeight
+        );
+        const layout = document.createElement("div");
+        layout.className = "layout";
+        layout.style.setProperty("--layout-scale", String(scale));
+        layout.style.setProperty("--card-width", `${cardWidth}px`);
+        pile.append(layout);
+
         placed.forEach((card, index) => {
+          const cardPosition = layoutCards[index];
           const layer = document.createElement("div");
           layer.className = "placed-card";
-          layer.style.setProperty("--x", `${card.x}px`);
-          layer.style.setProperty("--y", `${card.y}px`);
-          layer.style.setProperty("--rotation", `${card.rotation}deg`);
+          layer.style.setProperty("--x", `${cardPosition.x - centerX}px`);
+          layer.style.setProperty("--y", `${cardPosition.y - centerY}px`);
+          layer.style.setProperty("--rotation", `${cardPosition.rotation}deg`);
           layer.style.zIndex = String(index);
 
           const image = document.createElement("img");
@@ -452,8 +508,8 @@
               target.type = "button";
               target.className = "line-target";
               target.style.setProperty("--line-color", position.color);
-              target.style.setProperty("--target-x", position.targetX);
-              target.style.setProperty("--target-y", position.targetY);
+              target.style.setProperty("--target-x", `${position.targetX}%`);
+              target.style.setProperty("--target-y", `${position.targetY}%`);
               target.setAttribute("aria-label", `${position.label}, ${position.rotation} Grad`);
               target.title = `${position.name}: ${position.rotation}°`;
               target.disabled = selectedCard === null;
@@ -462,7 +518,7 @@
             });
           }
 
-          pile.append(layer);
+          layout.append(layer);
         });
 
         board.classList.toggle("is-choosing", selectedCard !== null);
@@ -493,6 +549,7 @@
         remainingElement.textContent = `${drawPile.length} im Nachziehstapel`;
       }
 
+      window.addEventListener("resize", render);
       document.getElementById("reset").addEventListener("click", startGame);
       startGame();
     </script>
