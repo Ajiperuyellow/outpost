@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Zufaellige Karte</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 100%;
+        min-height: 100%;
+        margin: 0;
+      }
+
+      body {
+        display: grid;
+        place-items: center;
+        min-height: 100vh;
+        background: #111;
+      }
+
+      img {
+        display: block;
+        max-width: 90vw;
+        max-height: 90vh;
+        width: auto;
+        height: auto;
+        object-fit: contain;
+      }
+    </style>
+  </head>
+  <body>
+    <img id="card" alt="Zufaellige Karte" />
+
+    <script>
+      const cards = [
+        "pics/Bsp_1.png",
+        "pics/Bsp_2.png",
+        "pics/Bsp_3.png",
+        "pics/Bsp_4.png",
+        "pics/Bsp_5.png",
+        "pics/Bsp_6.png",
+        "pics/Bsp_7.png",
+        "pics/Bsp_8.png"
+      ];
+
+      const card = document.getElementById("card");
+      card.src = cards[Math.floor(Math.random() * cards.length)];
+    </script>
+  </body>
+</html>
