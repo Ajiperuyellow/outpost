@@ -351,19 +351,11 @@
       </section>
     </main>
 
+    <script src="cards/manifest.js"></script>
     <script>
-      const startCard = "pics/Startkarte.png";
-      const goalCard = "pics/Ziel.png";
-      const cards = [
-        "pics/Bsp_1.png",
-        "pics/Bsp_2.png",
-        "pics/Bsp_3.png",
-        "pics/Bsp_4.png",
-        "pics/Bsp_5.png",
-        "pics/Bsp_6.png",
-        "pics/Bsp_7.png",
-        "pics/Bsp_8.png"
-      ];
+      const startCard = "missioncards/Startkarte.png";
+      const goalCard = "missioncards/Ziel.png";
+      const cards = window.cardManifest;
 
       const positions = [
         { name: "Grün", label: "Grüne Linie", color: "#8ee83f", rotation: -45, targetX: 70, targetY: 17 },
